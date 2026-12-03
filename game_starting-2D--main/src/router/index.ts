@@ -1,5 +1,4 @@
-import { createRouter, createWebHistory } from 'vue-router';
-import GamePage from '../views/GamePage.vue';
+import { createRouter, createWebHashHistory } from 'vue-router';
 import EndingPage from '../views/EndingPage.vue';
 import HomePage from '../views/HomePage.vue';
 
@@ -15,7 +14,7 @@ const routes = [
   {
     path: '/game',
     name: 'Game',
-    component: GamePage,
+    component: HomePage,
     meta: {
       title: '理想工作模拟器 - 游戏进行中'
     }
@@ -35,7 +34,7 @@ const routes = [
 ];
 
 const router = createRouter({
-  history: createWebHistory(),
+  history: createWebHashHistory(import.meta.env.BASE_URL),
   routes
 });
 

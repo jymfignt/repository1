@@ -16,6 +16,8 @@
           </div>
         </div>
 
+        <p v-if="saveStatus" role="status">{{ saveStatus }}</p>
+
         <!-- 故事内容 -->
         <div class="story-content" v-if="currentNode">
           <div class="story-text">
@@ -39,7 +41,7 @@
         <!-- 底部信息 -->
         <div class="game-footer">
           <span class="step-info">第{{ currentStep }}步</span>
-          <button class="undo-btn" @click="undoLastChoice" :disabled="choiceHistory.length === 0">撤销</button>
+          <button class="undo-btn" @click="undoLastChoice" :disabled="stateHistory.length === 0">撤销</button>
         </div>
       </div>
 
@@ -190,7 +192,7 @@
 </template>
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { story, character } from '../data/story';
 
 import type { CollapseModelValue } from 'element-plus'
@@ -200,6 +202,8 @@ const handleChange = (val: CollapseModelValue) => {
   console.log(val)
 }
 const router = useRouter();
+const route = useRoute();
+const saveStatus = ref('');
 
 // 游戏状态
 const currentNodeId = ref('start');
@@ -310,13 +314,6 @@ const makeChoice = (choice: any) => {
   currentNodeId.value = choice.next;
   currentStep.value++;
 
-  // 检查是否结束
-  const nextNode = story.find(node => node.id === choice.next);
-  if (nextNode && nextNode.choices.length === 0) {
-    setTimeout(() => {
-      checkEnding();
-    }, 1000);
-  }
 };
 
 const undoLastChoice = () => {
@@ -332,12 +329,14 @@ const undoLastChoice = () => {
 };
 
 const checkEnding = () => {
+  const node = currentNode.value;
+  if (!node || node.choices.length) return;
+
+  const [epilogue, title] = node.text.split('——【');
   const ending = {
-    id: 'simple_ending',
-    name: '测试结局',
-    description: '这是一个测试结局',
-    epilogue: '恭喜你完成了游戏！这是一个简化的测试版本。',
-    category: 'success',
+    id: node.id,
+    name: title?.replace(/】$/, '') ?? '故事结局',
+    epilogue,
     rarity: 'common'
   };
 
@@ -366,49 +365,40 @@ const saveGame = () => {
     timestamp: new Date().toISOString()
   };
   localStorage.setItem('jobSimulator_save', JSON.stringify(saveData));
-  alert('游戏已保存！');
+  saveStatus.value = '游戏已保存！';
 };
 
-const loadGame = () => {
+function restoreSave() {
   const saveData = localStorage.getItem('jobSimulator_save');
   if (saveData) {
     try {
       const data = JSON.parse(saveData);
+      if (!story.some(node => node.id === data.currentNodeId)) return '存档数据损坏！';
       currentNodeId.value = data.currentNodeId;
       currentStep.value = data.currentStep;
       playerStats.value = data.playerStats || playerStats.value;
       playerFlags.value = data.playerFlags || playerFlags.value;
       choiceHistory.value = data.choiceHistory || [];
       stateHistory.value = data.stateHistory || [];
-      alert('游戏已读取！');
+      return '游戏已读取！';
     } catch (error) {
-      alert('存档数据损坏！');
+      return '存档数据损坏！';
     }
   } else {
-    alert('没有找到存档！');
+    return '没有找到存档！';
   }
+};
+
+const loadGame = () => {
+  saveStatus.value = restoreSave();
 };
 
 const goHome = () => {
   router.push('/');
 };
 
-// 初始化
 onMounted(() => {
-  const saveData = localStorage.getItem('jobSimulator_save');
-  if (saveData) {
-    try {
-      const data = JSON.parse(saveData);
-      currentNodeId.value = data.currentNodeId;
-      currentStep.value = data.currentStep;
-      playerStats.value = data.playerStats || playerStats.value;
-      playerFlags.value = data.playerFlags || playerFlags.value;
-      choiceHistory.value = data.choiceHistory || [];
-      stateHistory.value = data.stateHistory || [];
-    } catch (error) {
-      console.error('加载存档失败:', error);
-    }
-  }
+  if (route.query.new !== '1') restoreSave();
 });
 </script>
 

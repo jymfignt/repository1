@@ -7,7 +7,7 @@
           {{ rarityText }}
         </div>
         <h1 class="ending-title">{{ endingData.ending.name }}</h1>
-        <p class="ending-description">{{ endingData.ending.description }}</p>
+        <p v-if="endingData.ending.description" class="ending-description">{{ endingData.ending.description }}</p>
       </div>
 
       <!-- 结局内容 -->
@@ -183,10 +183,8 @@ const hasAchievements = computed(() => {
 
 // 事件处理
 const restartGame = () => {
-  // 清除存档
-  localStorage.removeItem('jobSimulator_save');
   sessionStorage.removeItem('endingData');
-  router.push('/game');
+  router.push({ name: 'Game', query: { new: '1' } });
 };
 
 const shareEnding = () => {
