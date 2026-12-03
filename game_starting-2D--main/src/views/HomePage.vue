@@ -34,7 +34,8 @@
 
           <!-- 游戏结束检查 -->
           <div v-else class="game-ended">
-            <button @click="checkEnding" class="check-ending-btn">查看结局</button>
+            <button v-if="storyEnding" @click="checkEnding(false)" class="check-ending-btn">查看剧情结局</button>
+            <button @click="checkEnding(true)" class="check-ending-btn">查看属性结局</button>
           </div>
         </div>
 
@@ -193,7 +194,9 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { story, character } from '../data/story';
+import { story, character, getStoryEnding, type Choice } from '../data/story';
+import { applyChoiceEffect } from '../types/player';
+import { getEnding } from '../data/endings';
 
 import type { CollapseModelValue } from 'element-plus'
 
@@ -242,6 +245,8 @@ const currentNode = computed(() => {
   return story.find(node => node.id === currentNodeId.value) || story[0];
 });
 
+const storyEnding = computed(() => currentNode.value ? getStoryEnding(currentNode.value) : null);
+
 // 成就
 const achievements = computed(() => ({
   startup: playerFlags.value.hasStartup,
@@ -270,7 +275,7 @@ const achievementLabels = {
 };
 
 // ================= 方法 =================
-const makeChoice = (choice: any) => {
+const makeChoice = (choice: Choice) => {
   // 保存快照
   stateHistory.value.push({
     currentNodeId: currentNodeId.value,
@@ -283,32 +288,14 @@ const makeChoice = (choice: any) => {
   // 保存选择
   choiceHistory.value.push(choice);
 
-  // 应用效果
-  if (choice.effects) {
-    if (choice.effects.stats) {
-      Object.keys(choice.effects.stats).forEach(key => {
-        const value = choice.effects.stats[key];
-        if (value !== undefined) {
-          playerStats.value[key as keyof typeof playerStats.value] = Math.max(
-            0,
-            Math.min(
-              100,
-              playerStats.value[key as keyof typeof playerStats.value] + value
-            )
-          );
-        }
-      });
-    }
-
-    if (choice.effects.flags) {
-      Object.keys(choice.effects.flags).forEach(key => {
-        const value = choice.effects.flags[key];
-        if (value !== undefined) {
-          playerFlags.value[key as keyof typeof playerFlags.value] = value;
-        }
-      });
-    }
-  }
+  const state = applyChoiceEffect({
+    stats: playerStats.value,
+    flags: playerFlags.value,
+    currentStep: currentStep.value,
+    path: currentNodeId.value
+  }, choice.effects ?? {});
+  playerStats.value = state.stats;
+  playerFlags.value = state.flags;
 
   // 跳转节点
   currentNodeId.value = choice.next;
@@ -328,17 +315,13 @@ const undoLastChoice = () => {
   choiceHistory.value = prevState.choiceHistory;
 };
 
-const checkEnding = () => {
+const checkEnding = (byAttributes: boolean) => {
   const node = currentNode.value;
   if (!node || node.choices.length) return;
 
-  const [epilogue, title] = node.text.split('——【');
-  const ending = {
-    id: node.id,
-    name: title?.replace(/】$/, '') ?? '故事结局',
-    epilogue,
-    rarity: 'common'
-  };
+  const state = { stats: playerStats.value, flags: playerFlags.value, currentStep: currentStep.value, path: node.id };
+  const ending = byAttributes ? getEnding(state) : storyEnding.value;
+  if (!ending) return;
 
   sessionStorage.setItem(
     'endingData',
