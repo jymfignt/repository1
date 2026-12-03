@@ -36,11 +36,14 @@
     }).addTo(map);
 
     // 载入地理边界数据
-    const geoRes = await fetch('data/getBoundaries-CHN-ADM2.geojson');
+    const geoRes = await fetch('data/geoBoundaries-CHN-ADM2.geojson');
+    if (!geoRes.ok) throw new Error(`GeoJSON: ${geoRes.status}`);
     const geoData = await geoRes.json();
+    const regions = new Map(geoData.features.map(feature => [feature.properties.shapeName, feature]));
 
     // 载入地点数据
     const placeRes = await fetch('data/places.json');
+    if (!placeRes.ok) throw new Error(`Places: ${placeRes.status}`);
     const places = await placeRes.json();
     places.sort((a, b) => (a.year || 0) - (b.year || 0));
 
@@ -51,33 +54,16 @@
       if (!place) return;
       yearLabel.textContent = `${place.year || "未知"}`;
 
-      // 飞到大致中心
-      if (place.lat && place.lng)
+      const region = place.type === "region" ? regions.get(place.code) : undefined;
+      if (region) {
+        const color = `hsl(${(i * 45) % 360}, 70%, 60%)`;
+        const layer = L.geoJSON(region, {
+          style: { color: "#333", weight: 1, fillColor: color, fillOpacity: 0.5 }
+        }).addTo(map);
+        layer.bindPopup(`<b>${place.name}</b>`);
+        map.flyToBounds(layer.getBounds(), { maxZoom: 7, padding: [24, 24], duration: 2 });
+      } else if (Number.isFinite(place.lat) && Number.isFinite(place.lng)) {
         map.flyTo([place.lat, place.lng], 5, { duration: 2 });
-
-      // 如果是区域，去 geojson 里找对应的行政区块
-      if (place.type === "region" && place.code) {
-        const region = geoData.features.find(f =>
-          f.properties.name === place.code || f.properties.NAME === place.code
-        );
-        if (region) {
-          const color = `hsl(${(i * 45) % 360}, 70%, 60%)`;
-          const layer = L.geoJSON(region, {
-            style: {
-              color: "#333",
-              weight: 1,
-              fillColor: color,
-              fillOpacity: 0.5
-            }
-          }).addTo(map);
-          layer.bindPopup(`<b>${place.name}</b>`);
-        } else {
-          console.warn("未找到对应区域：", place.code);
-        }
-      }
-
-      // 如果是点标
-      if (place.type === "point" && place.lat && place.lng) {
         const marker = L.circleMarker([place.lat, place.lng], {
           radius: 6,
           color: "#FF6F61",
@@ -103,7 +89,10 @@
     autoPlay();
   }
 
-  initMap();
+  initMap().catch(error => {
+    document.getElementById("year-label").textContent = "地图加载失败";
+    console.error(error);
+  });
   </script>
 </body>
 </html>
