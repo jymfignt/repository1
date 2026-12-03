@@ -1,4 +1,4 @@
-import { PlayerState, PlayerStats, PlayerFlags } from '../types/player';
+import type { PlayerState } from '../types/player';
 
 // 结局类型定义
 export interface Ending {

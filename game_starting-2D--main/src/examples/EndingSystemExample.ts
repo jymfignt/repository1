@@ -1,6 +1,6 @@
 // 结局系统使用示例
-import { getEnding, getAllPossibleEndings, getEndingStats } from '../data/endings';
-import { defaultPlayerState, type PlayerState } from '../types/player';
+import { getEnding, getEndingStats } from '../data/endings';
+import type { PlayerState } from '../types/player';
 
 // 示例1: 创建一个创业成功的玩家状态
 export function createEntrepreneurSuccessExample(): PlayerState {

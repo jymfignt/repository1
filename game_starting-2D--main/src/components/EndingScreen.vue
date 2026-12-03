@@ -101,8 +101,8 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Ending } from '../data/endings';
-import { PlayerState } from '../types/player';
+import type { Ending } from '../data/endings';
+import type { PlayerState } from '../types/player';
 
 interface Props {
   ending: Ending;

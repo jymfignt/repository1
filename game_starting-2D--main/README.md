@@ -22,9 +22,11 @@
 
 ## 快速开始
 
+使用 Node.js 20.19+（20.x）或 22.12+，并在项目目录运行以下命令。
+
 ### 安装依赖
 ```bash
-npm install
+npm ci
 ```
 
 ### 启动开发服务器
@@ -37,6 +39,8 @@ npm run dev
 npm run build
 ```
 
+构建会先运行 Vue 和 TypeScript 的类型检查，成功后产物写入 `dist/`。用 `npm run preview` 可在本地预览产物。
+
 ## 游戏玩法
 
 1. 游戏开始时，你需要选择人生道路：努力求职、追求梦想写小说、或选择躺平
@@ -47,14 +51,15 @@ npm run build
 ## 项目结构
 
 ```
-src/
-├── components/
-│   └── JobSimulator.vue    # 游戏主组件
-├── data/
-│   └── story.ts           # 剧情数据定义
-├── App.vue                # 应用根组件
-├── main.ts                # 应用入口
-└── style.css              # 全局样式
+├── index.html             # Vite 页面入口
+├── main.ts                # Vue 应用入口
+├── App.vue                # 路由视图容器
+├── style.css              # 全局样式
+└── src/
+    ├── components/        # 游戏界面与结局组件
+    ├── data/              # 剧情与结局数据
+    ├── router/            # 前端路由
+    └── views/             # 首页、游戏页与结局页
 ```
 
 ## 贡献
