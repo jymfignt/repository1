@@ -194,7 +194,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { story, character, getStoryEnding, type Choice } from '../data/story';
+import { story, character, getSavedSceneId, getStoryEnding, type Choice } from '../data/story';
 import { applyChoiceEffect } from '../types/player';
 import { getEnding } from '../data/endings';
 
@@ -357,7 +357,12 @@ function restoreSave() {
     try {
       const data = JSON.parse(saveData);
       if (!story.some(node => node.id === data.currentNodeId)) return '存档数据损坏！';
-      currentNodeId.value = data.currentNodeId;
+      currentNodeId.value = getSavedSceneId(
+        data.currentNodeId,
+        data.stateHistory?.at(-1)?.currentNodeId,
+        data.choiceHistory?.at(-1),
+        data.playerFlags?.hasSecretKnowledge ?? false
+      );
       currentStep.value = data.currentStep;
       playerStats.value = data.playerStats || playerStats.value;
       playerFlags.value = data.playerFlags || playerFlags.value;

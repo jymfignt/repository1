@@ -5,7 +5,7 @@ import { createServer } from 'vite'
 const vite = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } })
 after(() => vite.close())
 
-const { story, getStoryEnding } = await vite.ssrLoadModule('/src/data/story.ts')
+const { story, getSavedSceneId, getStoryEnding } = await vite.ssrLoadModule('/src/data/story.ts')
 const { applyChoiceEffect, defaultPlayerState } = await vite.ssrLoadModule('/src/types/player.ts')
 const { endings, getEnding } = await vite.ssrLoadModule('/src/data/endings.ts')
 const nodes = new Map(story.map(node => [node.id, node]))
@@ -30,7 +30,7 @@ const attributeRoutes = {
   corporate_executive: [...career, '接手跨部门项目，竞聘管理层'],
   burnout: [...career, '连续加班，硬扛项目危机'],
   family_first: [...career, '调任稳定岗位，多陪家人'],
-  secret_knowledge: [...writer, '保持独立创作', '追查读者来信里的匿名手稿'],
+  secret_knowledge: [...writer, '保持独立创作', '追查读者来信里的匿名手稿', '对照借阅簿，找出被涂去的名字'],
   creative_success: [...writer, '签约出版', '继续创作'],
   balanced_life: [...career, '稳步进修，给工作和生活留出空间'],
   ethical_leader: [...career, '接受导师建议，公开纠正项目造假'],
@@ -39,7 +39,7 @@ const attributeRoutes = {
   default: slacker,
 }
 
-function play(choices) {
+function play(choices, { terminal = true } = {}) {
   let state = structuredClone(defaultPlayerState)
   let node = nodes.get(state.path)
   for (const text of choices) {
@@ -51,7 +51,7 @@ function play(choices) {
     node = nodes.get(state.path)
     assert.ok(node, `Missing story node ${state.path}`)
   }
-  assert.equal(node.choices.length, 0, `${node.id} is not a terminal scene`)
+  if (terminal) assert.equal(node.choices.length, 0, `${node.id} is not a terminal scene`)
   return { node, state }
 }
 
@@ -72,3 +72,42 @@ for (const [id, choices] of Object.entries(attributeRoutes)) {
     assert.equal(getEnding(play(choices).state).id, id)
   })
 }
+
+test('career alternatives lead to their own scenes without the promotion ending', () => {
+  const expectedScenes = {
+    corporate_executive: 'career_management',
+    family_first: 'career_family',
+    ethical_leader: 'career_ethics',
+    balanced_life: 'career_balance',
+    quiet_success: 'career_quiet'
+  }
+  for (const [ending, id] of Object.entries(expectedScenes)) {
+    const { node } = play(attributeRoutes[ending])
+    assert.equal(node.id, id)
+    assert.equal(getStoryEnding(node), null)
+  }
+})
+
+test('the manuscript must be investigated before the secret ending can unlock', () => {
+  const letter = attributeRoutes.secret_knowledge.slice(0, -1)
+  const { node, state } = play(letter, { terminal: false })
+  assert.equal(node.id, 'manuscript_letter')
+  assert.equal(state.flags.hasSecretKnowledge, false)
+  const returned = play([...letter, '把手稿交还馆员，继续写自己的作品'])
+  assert.equal(getStoryEnding(returned.node)?.id, 'goodend_writer')
+  assert.notEqual(getEnding(returned.state).id, 'secret_knowledge')
+})
+
+test('the shared slacker scene keeps its story ending separate from the scene text', () => {
+  const { node } = play(slacker)
+  assert.notEqual(node.text, getStoryEnding(node)?.epilogue)
+  assert.equal(node.text.includes(getStoryEnding(node).name), false)
+})
+
+test('old terminal saves keep the branch and completed manuscript investigation', () => {
+  const quietChoice = { text: '婉拒晋升，靠长期储蓄过安稳生活', next: 'goodend_career' }
+  assert.equal(getSavedSceneId('goodend_career', 'career1', quietChoice, false), 'career_quiet')
+  const manuscript = { text: '追查读者来信里的匿名手稿', next: 'goodend_writer' }
+  assert.equal(getSavedSceneId('goodend_writer', 'writer4', manuscript, true), 'manuscript_discovery')
+  assert.equal(getSavedSceneId('manuscript_letter', 'writer4', { ...manuscript, next: 'manuscript_letter' }, false), 'manuscript_letter')
+})
